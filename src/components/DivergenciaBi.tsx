@@ -165,6 +165,23 @@ export function DivergenciaBi({
             conta “Comp. = Sim” na carteira dos RNs.
           </p>
         </div>
+        <a
+          href={`/compradores/csv?${new URLSearchParams(
+            Object.entries({
+              regiao: filtros.regiao,
+              operacao: filtros.operacao,
+              gv: filtros.gv,
+              setor: filtros.setor,
+              cidade: filtros.cidade,
+              motivo: filtros.motivo,
+            }).filter(([, v]) => v)
+          ).toString()}`}
+          download
+          title="PDVs que compraram e não estão contados no relatório de compradores do BI, por setor (respeita os filtros)"
+          className="ml-auto flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+        >
+          ⬇ Baixar CSV · PDVs fora do BI
+        </a>
         <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
           BI de {dataHora(bi.atualizadoEm)}
           {bi.mes && bi.mes !== base.mes && <span className="ml-1 font-bold text-rose-700">· mês diferente ({bi.mes})</span>}
