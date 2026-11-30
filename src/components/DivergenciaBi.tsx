@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   type BaseCompradores,
   type Divergencia,
+  conferirCadastro,
   MOTIVOS_DIVERGENCIA,
   type MotivoDivergencia,
   numero,
@@ -319,6 +320,7 @@ export function DivergenciaBi({
               <th className="px-4 py-2.5 font-semibold">Motivo</th>
               <th className="px-4 py-2.5 text-center font-semibold">Setor no acomp</th>
               <th className="px-4 py-2.5 text-center font-semibold">Setor no BI</th>
+              <th className="px-4 py-2.5 font-semibold">Base de clientes</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -343,6 +345,25 @@ export function DivergenciaBi({
                 </td>
                 <td className="px-4 py-2 text-center align-top tabular-nums text-slate-700">
                   {d.setorBi || "fora do BI"}
+                </td>
+                <td className="px-4 py-2 align-top text-xs">
+                  {(() => {
+                    const conf = conferirCadastro(d);
+                    return (
+                      <>
+                        <span className={`font-semibold ${conf.ok ? "text-emerald-700" : "text-rose-700"}`}>
+                          {conf.ok ? "✓ " : "✕ "}
+                          {conf.texto}
+                        </span>
+                        {d.cadastro && (
+                          <p className="text-[11px] text-slate-400">
+                            GV {d.cadastro.gv || "—"} · visita {d.cadastro.visita.replace(/\/$/, "") || "—"} · cadastro{" "}
+                            {d.cadastro.dataCadastro || "—"}
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
                 </td>
               </tr>
             ))}

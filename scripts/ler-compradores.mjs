@@ -107,11 +107,16 @@ async function compararComBi({ mes, compradores, cadastro, clientes, idxOp, seto
     if (sim) rn[`${op}|${setor}`] = (rn[`${op}|${setor}`] ?? 0) + 1;
   }
 
-  // [op, pdv, nome, cidade, motivo, setor no acomp, setor no BI]
+  // [op, pdv, nome, cidade, motivo, setor no acomp, setor no BI, cadastro dClientes [setor VDE, GV VDE, status, dia de visita, data de cadastro]]
   const divergencias = [];
   const nomeCidade = (chave, nomeAlt) => {
     const cad = cadastro.get(chave);
     return [cad?.nome || nomeAlt || "", cad?.cidade || "Sem cidade"];
+  };
+  // Como o PDV está na base de clientes (dClientes): confere se ele é mesmo do setor
+  const doCadastro = (chave) => {
+    const cad = cadastro.get(chave);
+    return cad ? [cad.setor, cad.gv, cad.status, cad.visita, cad.cadastro] : null;
   };
   for (const [chave, r] of compradores) {
     const op = idxOp(r.unb);
@@ -128,12 +133,12 @@ async function compararComBi({ mes, compradores, cadastro, clientes, idxOp, seto
       else motivo = "foraBase";
     } else if (!b.sim) motivo = "biNao";
     else if (b.setor !== setor) motivo = "setor";
-    if (motivo) divergencias.push([op, r.pdv, ...nomeCidade(chave, r.nome), motivo, setor, b?.setor ?? ""]);
+    if (motivo) divergencias.push([op, r.pdv, ...nomeCidade(chave, r.nome), motivo, setor, b?.setor ?? "", doCadastro(chave)]);
   }
   for (const [chave, b] of base) {
     if (!b.sim || compradores.has(chave)) continue;
     const [unb, pdv] = chave.split("_");
-    divergencias.push([idxOp(unb), pdv, ...nomeCidade(chave, b.nome), "biSim", "", b.setor]);
+    divergencias.push([idxOp(unb), pdv, ...nomeCidade(chave, b.nome), "biSim", "", b.setor, doCadastro(chave)]);
   }
 
   const totalBi = Object.values(rn).reduce((a, b) => a + b, 0);
@@ -252,6 +257,8 @@ async function executar() {
         ativo: g("Status do PDV") === "Ativo",
         cadastroMes: iso(g("Data de Cadastro")).slice(0, 7), // "AAAA-MM"
         visita: g("Dia de Visita do VDE"),
+        status: g("Status do PDV"), // Ativo, Inativo, Bloqueado, Em Cadastramento
+        cadastro: g("Data de Cadastro"), // "DD/MM/AAAA"
       });
     });
   }

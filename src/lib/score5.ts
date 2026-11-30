@@ -243,7 +243,8 @@ type CompradoresBrutos = {
     operacoes?: number[]; // operações que vieram no export do BI
     rn: Record<string, number>; // "op|setor" → compradores no BI
     // [op, pdv, nome, cidade, motivo, setor no acomp, setor no BI]
-    divergencias: [number, string, string, string, MotivoDivergencia, string, string][];
+    // [op, pdv, nome, cidade, motivo, setor no acomp, setor no BI, cadastro [setor, gv, status, visita, data de cadastro]]
+    divergencias: [number, string, string, string, MotivoDivergencia, string, string, ([string, string, string, string, string] | null)?][];
   } | null;
   // [op, pdv, nome, cidade, setor do comprador, setor da carteira, situação, notas, valor venda, última compra]
   clientes: [number, string, string, string, string, string, 0 | 1 | 2, number, number, string, string?][];
@@ -297,7 +298,44 @@ export type Divergencia = {
   motivo: MotivoDivergencia;
   setorAcomp: string; // "" = não comprou no acomp
   setorBi: string; // "" = fora da base do BI
+  cadastro: CadastroPdv | null; // como o PDV está no dClientes (null = não encontrado)
 };
+
+export type CadastroPdv = {
+  setor: string; // Setor VDE
+  gv: string; // GV VDE
+  status: string; // Ativo, Inativo, Bloqueado, Em Cadastramento
+  visita: string; // ex.: "SEG/QUI/"
+  dataCadastro: string; // "DD/MM/AAAA"
+};
+
+// Setor em que o PDV deveria contar: o RN que faturou; no balcão, o setor do cadastro
+export function setorDaDivergencia(d: Divergencia) {
+  if (d.setorAcomp && d.setorAcomp !== "0") return d.setorAcomp;
+  return d.cadastro?.setor || d.setorAcomp || d.setorBi;
+}
+
+export type ConferenciaCadastro = {
+  ok: boolean; // true = a base de clientes confirma o PDV no setor
+  texto: string;
+};
+
+/** Confere na base de clientes (dClientes) se o PDV é mesmo do setor em que deveria contar. */
+export function conferirCadastro(d: Divergencia): ConferenciaCadastro {
+  const cad = d.cadastro;
+  if (!cad) return { ok: false, texto: "Não encontrado na base de clientes" };
+  const setor = setorDaDivergencia(d);
+  const n = Number(cad.setor);
+  if (!(n > 0 && n < 900)) return { ok: false, texto: `Sem setor de RN no cadastro (setor ${cad.setor || "vazio"})` };
+  if (cad.status !== "Ativo") return { ok: false, texto: `${cad.status || "Sem status"} no cadastro (setor ${cad.setor})` };
+  if (cad.setor === setor) {
+    return d.setorAcomp === "0"
+      ? { ok: true, texto: `Ativo no setor ${cad.setor} (faturado no balcão)` }
+      : { ok: true, texto: `Confere: ativo no setor ${cad.setor}` };
+  }
+  if (d.setorBi && cad.setor === d.setorBi) return { ok: false, texto: `É do setor ${cad.setor} no cadastro (como no BI)` };
+  return { ok: false, texto: `É do setor ${cad.setor} no cadastro` };
+}
 
 export type BaseCompradores = {
   geradoEm: string;
@@ -350,7 +388,7 @@ export async function carregarCompradores(): Promise<BaseCompradores> {
               return [`${b.operacoes[Number(op)]}|${setor}`, n];
             })
           ),
-          divergencias: b.bi.divergencias.map(([op, pdv, nome, cidade, motivo, setorAcomp, setorBi]) => ({
+          divergencias: b.bi.divergencias.map(([op, pdv, nome, cidade, motivo, setorAcomp, setorBi, cad]) => ({
             operacao: b.operacoes[op],
             pdv,
             nome,
@@ -358,6 +396,7 @@ export async function carregarCompradores(): Promise<BaseCompradores> {
             motivo,
             setorAcomp,
             setorBi,
+            cadastro: cad ? { setor: cad[0], gv: cad[1], status: cad[2], visita: cad[3], dataCadastro: cad[4] } : null,
           })),
         }
       : null,
