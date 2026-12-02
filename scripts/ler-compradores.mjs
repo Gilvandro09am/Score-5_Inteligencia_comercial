@@ -46,7 +46,8 @@ async function carregarMetas(mes) {
     return { arquivo: null, metas: new Map() };
   }
   const doMes = nomes.find((n) => n.includes(mes.replace("-", "")));
-  const arquivo = doMes ?? nomes.sort().at(-1);
+  // Só a meta do próprio mês: sem o arquivo do mês, o painel fica sem meta (não usa a do mês anterior)
+  const arquivo = doMes;
   const metas = new Map(); // "unb_setor" → meta
   if (!arquivo) return { arquivo: null, metas };
   for (const r of await lerPlanilha(path.join(pasta, arquivo))) {
@@ -89,7 +90,10 @@ async function compararComBi({ mes, compradores, cadastro, clientes, idxOp, seto
   const filtro = linhas.map((r) => r["Cód. Unb."]).find((v) => /mes_ano/i.test(v ?? "")) ?? "";
   const m = filtro.match(/mes_ano é (\w{3})\/(\d{2})/i);
   const mesBi = m ? `20${m[2]}-${MESES[m[1].toLowerCase()] ?? "??"}` : "";
-  if (mesBi && mesBi !== mes) console.warn(`  ATENÇÃO: BI compradores é de ${mesBi}, o faturado é de ${mes}.`);
+  if (mesBi && mesBi !== mes) {
+    console.warn(`  BI compradores: o compradores.xlsx é de ${mesBi} e o faturado de ${mes} — divergência não comparada.`);
+    return null;
+  }
 
   const base = new Map(); // "unb_pdv" → { setor, sim }
   const setoresBi = new Set(); // "op|setor"
@@ -518,6 +522,14 @@ async function gerarFaturamento({ mes, ultimaEmissao, notas }) {
   }
 
   const resultado = { geradoEm: new Date().toISOString(), mes, ultimaEmissao, corte, cesta: CESTA_CERVEJA, pdvs };
+
+  // Faturamento de cerveja do 03.02.37 em cada PDV da carteira (referência pequena na aba Carteira)
+  const arqClientes = path.join(raiz, "dados", "processados", "clientes-score5.json");
+  for (const c of clientes) {
+    c.faturamento.cerveja0237 = Math.round(somaAte(c.pdv) * 100) / 100;
+    c.faturamento.cerveja0237Ate = ultimaEmissao;
+  }
+  await fs.writeFile(arqClientes, JSON.stringify(clientes, null, 2));
   const destino = path.join(raiz, "dados", "processados", ARQUIVO_FATURAMENTO);
   await fs.writeFile(destino, JSON.stringify(resultado));
   const batem = pdvs.filter((p) => Math.abs(p[4] - p[2]) <= 1).length;

@@ -69,7 +69,7 @@ export function DivergenciaBi({
   if (!bi) {
     return (
       <section id="divergencia" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500 shadow-sm">
-        Divergência Acomp × BI: o compradores.xlsx do BI da Ambev ainda não foi processado.
+        Divergência Acomp × BI: o compradores.xlsx do BI da Ambev deste mês ainda não está na Painel Digital.
       </section>
     );
   }

@@ -500,6 +500,13 @@ function PainelPdv({ cliente, urlFechar }: { cliente: Cliente; urlFechar: string
           </div>
         ))}
       </div>
+      {fat.cerveja0237 != null && (
+        <p className="border-b border-slate-100 px-5 py-1.5 text-[11px] tabular-nums text-slate-400">
+          Faturamento de cerveja no 03.02.37 (Cerveja TT, venda + bonificação
+          {fat.cerveja0237Ate ? `, até ${fat.cerveja0237Ate.split("-").reverse().join("/")}` : ""}):{" "}
+          {dinheiro(fat.cerveja0237)}
+        </p>
+      )}
       {fat.realizadoRelatorio != null && (
         <p className="border-b border-emerald-200 bg-emerald-50 px-5 py-2 text-xs text-emerald-800">
           ✓ Task de faturamento validada (TASK FAT = 1): meta confirmada. O relatório ainda mostra real de{" "}
@@ -935,6 +942,14 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
                             {c.faturamento.realizadoRelatorio != null && (
                               <p className="text-[11px] font-medium text-emerald-700">
                                 ✓ Task FAT ok (relatório: {dinheiro(c.faturamento.realizadoRelatorio)})
+                              </p>
+                            )}
+                            {c.faturamento.cerveja0237 != null && (
+                              <p
+                                className="text-[10px] tabular-nums text-slate-400"
+                                title="Faturamento de cerveja no 03.02.37 (cesta Cerveja TT, venda + bonificação) — referência"
+                              >
+                                Cerveja 03.02.37: {dinheiro(c.faturamento.cerveja0237)}
                               </p>
                             )}
                           </div>

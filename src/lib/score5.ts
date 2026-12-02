@@ -71,6 +71,8 @@ export type Cliente = {
     possuiTask?: string;
     taskFatOk?: boolean; // "TASK FAT" = 1 no Score: task de faturamento validada no BEES
     realizadoRelatorio?: number | null; // REAL TASK do relatório quando a task confirmou a meta
+    cerveja0237?: number; // faturamento de cerveja no 03.02.37 (Cerveja TT, venda + bonificação) — só referência
+    cerveja0237Ate?: string; // "AAAA-MM-DD" da última nota considerada
     status: StatusMeta;
   };
   cestas: Cesta[];

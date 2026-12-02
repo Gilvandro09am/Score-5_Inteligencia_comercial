@@ -13,6 +13,37 @@ const raiz = path.resolve(
 );
 
 const entrada = path.join(raiz, "dados", "entrada");
+// O fScore e o fPortifolioIdeal também podem vir direto da pasta do Power BI (vale o arquivo mais recente)
+const PASTA_PAINEL_DIGITAL = "Z:/VENDAS/APR/Power BI/Fato/Painel Digital";
+const PASTAS_RELATORIOS = [entrada, PASTA_PAINEL_DIGITAL];
+
+async function listarRelatorios() {
+  const nomes = new Set();
+  for (const pasta of PASTAS_RELATORIOS) {
+    try {
+      for (const nome of await fs.readdir(pasta)) nomes.add(nome);
+    } catch {
+      // pasta indisponível (ex.: unidade Z: desconectada)
+    }
+  }
+  return [...nomes];
+}
+
+// Caminho mais recente do arquivo entre dados/entrada e a Painel Digital
+async function localizarRelatorio(nomeArquivo) {
+  let melhor = null;
+  for (const pasta of PASTAS_RELATORIOS) {
+    const caminho = path.join(pasta, nomeArquivo);
+    try {
+      const { mtimeMs } = await fs.stat(caminho);
+      if (!melhor || mtimeMs > melhor.mtimeMs) melhor = { caminho, mtimeMs };
+    } catch {
+      // não está nesta pasta
+    }
+  }
+  if (!melhor) throw new Error(`${nomeArquivo} não encontrado em dados/entrada nem na Painel Digital.`);
+  return melhor.caminho;
+}
 const saida = path.join(raiz, "dados", "processados");
 
 const parser = new XMLParser({
@@ -57,11 +88,10 @@ function normalizar(valor) {
 // ==================================================
 
 async function lerExcel(nomeArquivo) {
-  console.log("Lendo:", nomeArquivo);
+  const caminho = await localizarRelatorio(nomeArquivo);
+  console.log("Lendo:", caminho);
 
-  const buffer = await fs.readFile(
-    path.join(entrada, nomeArquivo)
-  );
+  const buffer = await fs.readFile(caminho);
 
   const zip = await JSZip.loadAsync(buffer);
   const aba = zip.file("xl/worksheets/sheet1.xml");
@@ -529,7 +559,7 @@ async function escolherCompetencia() {
     return informada;
   }
 
-  const arquivos = await fs.readdir(entrada);
+  const arquivos = await listarRelatorios();
   const meses = (prefixo) =>
     new Set(
       arquivos
@@ -540,7 +570,7 @@ async function escolherCompetencia() {
   const disponiveis = [...meses("fPortifolioIdeal")].filter((m) => score.has(m)).sort();
 
   if (!disponiveis.length) {
-    throw new Error("Nenhum par fScoreAAAAMM.xlsx + fPortifolioIdealAAAAMM.xlsx em dados/entrada.");
+    throw new Error("Nenhum par fScoreAAAAMM.xlsx + fPortifolioIdealAAAAMM.xlsx em dados/entrada ou na Painel Digital.");
   }
   return disponiveis.at(-1);
 }
