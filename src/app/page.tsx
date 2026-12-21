@@ -11,8 +11,7 @@ import {
   DIAS_SEMANA,
   diasVisita,
   dinheiro,
-  dinheiroSinal,
-  gapFaturamento,
+  dinheiroExato,
   menorGap,
   numero,
   opcoes,
@@ -106,8 +105,7 @@ function ordenar(lista: Cliente[], ordem: string) {
       return copia.sort(
         // Maior gap negativo (mais abaixo da meta) primeiro; sem meta por último
         (a, b) =>
-          (gapFaturamento(a.faturamento) ?? Infinity) -
-          (gapFaturamento(b.faturamento) ?? Infinity)
+          (b.faturamento.faltam ?? -1) - (a.faturamento.faltam ?? -1)
       );
     default:
       return copia.sort(comparaPrioridade);
@@ -426,7 +424,7 @@ function PainelPdv({ cliente, urlFechar }: { cliente: Cliente; urlFechar: string
   }
   if (fat.status === "PENDENTE") {
     roteiro.push(
-      `Faturamento: real ${dinheiro(fat.realizado)} de meta ${dinheiro(fat.meta)} (gap ${dinheiroSinal(gapFaturamento(fat))}) — ampliar volume dos itens de maior giro.`
+      `Faturamento: real ${dinheiro(fat.realizado)} de meta ${dinheiro(fat.meta)} (gap ${dinheiroExato(fat.faltam)}) — ampliar volume dos itens de maior giro.`
     );
   }
   const fechadas = acoes.filter((a) => a.cesta.status === "CONCLUIDA");
@@ -493,7 +491,7 @@ function PainelPdv({ cliente, urlFechar }: { cliente: Cliente; urlFechar: string
         {[
           ["Meta Task faturamento", dinheiro(fat.meta)],
           ["Faturado", dinheiro(fat.realizado)],
-          ["Gap (Real − Meta)", dinheiroSinal(gapFaturamento(fat))],
+          ["Gap para a meta", dinheiroExato(fat.faltam)],
           ["Atingimento", percentual(fat.atingimento)],
         ].map(([k, v]) => (
           <div key={k} className="px-5 py-3">
@@ -646,11 +644,11 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
   const totalCestasFechadas = filtrados.reduce((t, c) => t + c.cestasConcluidas, 0);
   const totalSkus = filtrados.reduce((t, c) => t + c.skusFaltantes, 0);
   const fechamentoRapido = filtrados.filter((c) => menorGap(c) === 1).length;
-  // Gap da carteira = Faturado − Meta Task, somando só PDVs com meta
+  // Somar os saldos individuais sem compensar excedentes entre PDVs.
   const comMetaFat = filtrados.filter((c) => c.faturamento.meta !== null);
   const totalMetaFat = comMetaFat.reduce((t, c) => t + (c.faturamento.meta ?? 0), 0);
   const totalRealFat = comMetaFat.reduce((t, c) => t + c.faturamento.realizado, 0);
-  const gapCarteira = totalRealFat - totalMetaFat;
+  const gapCarteira = comMetaFat.reduce((t, c) => t + (c.faturamento.faltam ?? 0), 0);
   const pdvsFatPendente = filtrados.filter((c) => c.faturamento.status === "PENDENTE").length;
 
   const filtrosAtivos = CHAVES_FILTRO.filter((k) => k !== "ordem" && filtros[k]).length;
@@ -838,8 +836,8 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
           <Kpi
             titulo={ate ? "Cerveja · 03.02.37" : "Faturado · fScore"}
             valor={dinheiro(comMetaFat.length ? totalRealFat : null)}
-            detalhe={`PDVs com meta · Meta ${dinheiro(totalMetaFat)} · Gap ${dinheiroSinal(comMetaFat.length ? gapCarteira : null)}`}
-            destaque={gapCarteira >= 0 ? "emerald" : "amber"}
+            detalhe={`PDVs com meta · Meta ${dinheiro(totalMetaFat)} · Gap ${dinheiroExato(comMetaFat.length ? gapCarteira : null)}`}
+            destaque={gapCarteira === 0 ? "emerald" : "amber"}
           />
           <Kpi
             titulo="Fat. pendente"
@@ -923,10 +921,10 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
                               </span>
                               <span
                                 className={
-                                  (gapFaturamento(c.faturamento) ?? 0) < 0 ? "text-rose-600" : "text-emerald-600"
+                                  (c.faturamento.faltam ?? 0) > 0 ? "text-rose-600" : "text-emerald-600"
                                 }
                               >
-                                {dinheiroSinal(gapFaturamento(c.faturamento))}
+                                Gap {dinheiroExato(c.faturamento.faltam)}
                               </span>
                             </div>
                             <div className="mt-1">

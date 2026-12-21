@@ -16,8 +16,7 @@ import {
   diaDeHoje,
   diasVisita,
   dinheiro,
-  dinheiroSinal,
-  gapFaturamento,
+  dinheiroExato,
   menorGap,
   NOME_DIA,
   numero,
@@ -301,7 +300,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
           <dl className="flex gap-5 text-right">
             {[
               ["PDVs", numero(lista.length)],
-              ["Falta faturar", dinheiro(gapFat)],
+              ["Falta faturar", dinheiroExato(gapFat)],
               ["Cestas pendentes", numero(cestasPendentes)],
               ["Fecham c/ 1 SKU", numero(fechaRapido)],
             ].map(([k, v]) => (
@@ -338,7 +337,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
                       <span className="text-[11px] font-bold">{rotuloSetor(g.rn)}</span>
                       <span className="text-[9px] text-slate-300">
                         {plural(g.pdvs.length, "PDV", "PDVs")} · Falta faturar{" "}
-                        {dinheiro(g.pdvs.reduce((t, c) => t + faltaFaturar(c), 0))} ·{" "}
+                        {dinheiroExato(g.pdvs.reduce((t, c) => t + faltaFaturar(c), 0))} ·{" "}
                         {plural(g.pdvs.reduce((t, c) => t + c.cestasPendentes, 0), "cesta pendente", "cestas pendentes")}
                       </span>
                     </div>
@@ -374,7 +373,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
                           <>
                             <p>Meta {dinheiro(fat.meta)} · {percentual(fat.atingimento)}</p>
                             <p className={fat.realizado < fat.meta ? "text-rose-700" : "text-emerald-700"}>
-                              Gap {dinheiroSinal(gapFaturamento(fat))}
+                              Gap {dinheiroExato(fat.faltam)}
                             </p>
                           </>
                         )}
@@ -489,7 +488,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
                               ) : null}
                               <span>
                                 <span className="font-bold text-slate-900">Faturamento:</span>{" "}
-                                <span className="text-slate-700">faturar {dinheiro(fat.faltam)} p/ meta</span>
+                                <span className="text-slate-700">faturar {dinheiroExato(fat.faltam)} p/ meta</span>
                               </span>
                             </li>
                           )}

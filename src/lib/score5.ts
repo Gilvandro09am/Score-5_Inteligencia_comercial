@@ -540,7 +540,8 @@ export function comFaturamentoCerveja(c: Cliente): Cliente {
     return { ...c, faturamento: { ...f, cerveja0237: undefined, cerveja0237Ate: undefined } };
   }
   const meta = f.meta;
-  const concluida = meta !== null && (f.taskFatOk || realizado >= meta);
+  // A validação da task não altera o saldo financeiro do PDV.
+  const faltam = meta === null ? null : Math.max(0, Math.round(meta * 100) - Math.round(realizado * 100)) / 100;
   return {
     ...c,
     faturamento: {
@@ -548,18 +549,14 @@ export function comFaturamentoCerveja(c: Cliente): Cliente {
       realizadoRelatorio: f.realizadoRelatorio ?? f.realizado,
       realizado,
       atingimento: meta ? Math.round(realizado / meta * 1000) / 10 : null,
-      faltam: meta === null ? null : concluida ? 0 : Math.round((meta - realizado) * 100) / 100,
-      status: meta === null ? "SEM_META" : concluida ? "CONCLUIDA" : "PENDENTE",
+      faltam,
+      status: faltam === null ? "SEM_META" : faltam === 0 ? "CONCLUIDA" : "PENDENTE",
     },
   };
 }
 
-/**
- * Gap de faturamento = realizado da fonte selecionada − meta.
- * Negativo: abaixo da meta. Positivo: acima. null quando o PDV não tem meta.
- */
-export function gapFaturamento(f: { meta: number | null; realizado: number }) {
-  return f.meta === null ? null : f.realizado - f.meta;
+export function dinheiroExato(valor: number | null | undefined) {
+  return valor == null ? "—" : valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 export function numero(valor: number | null | undefined) {
@@ -828,7 +825,7 @@ export function proximaAcao(cliente: Cliente): ProximaAcao {
 
   if (cliente.faturamento.status === "PENDENTE") {
     return {
-      texto: `Faturar ${dinheiro(cliente.faturamento.faltam)} p/ meta`,
+      texto: `Faturar ${dinheiroExato(cliente.faturamento.faltam)} p/ meta`,
       tom: "atencao",
     };
   }

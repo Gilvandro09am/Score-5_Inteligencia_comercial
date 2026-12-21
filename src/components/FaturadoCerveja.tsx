@@ -1,4 +1,4 @@
-import { dinheiro, dinheiroSinal, type Cliente } from "@/lib/score5";
+import { dinheiroExato, dinheiroSinal, type Cliente } from "@/lib/score5";
 
 export function FaturadoCerveja({ fat }: { fat: Cliente["faturamento"] }) {
   const score = fat.realizadoRelatorio ?? fat.realizado;
@@ -12,12 +12,12 @@ export function FaturadoCerveja({ fat }: { fat: Cliente["faturamento"] }) {
           {fat.cerveja0237 != null ? "Cerveja · 03.02.37" : "fScore"}
         </p>
         <p className="text-base font-extrabold leading-tight print:text-[11px]">
-          {dinheiro(fat.cerveja0237 ?? score)}
+          {dinheiroExato(fat.cerveja0237 ?? score)}
         </p>
       </div>
       {fat.cerveja0237 != null && Math.abs(delta) > 1 && (
         <p className="font-medium text-amber-800">
-          fScore {dinheiro(score)} · Δ {dinheiroSinal(delta)}
+          fScore {dinheiroExato(score)} · Δ {dinheiroSinal(delta)}
         </p>
       )}
       {fat.taskFatOk && <p className="font-semibold text-emerald-700">✓ Task FAT validada</p>}
