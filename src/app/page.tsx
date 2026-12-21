@@ -836,10 +836,10 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
             destaque="emerald"
           />
           <Kpi
-            titulo="Gap (faturado − meta)"
-            valor={dinheiroSinal(comMetaFat.length ? gapCarteira : null)}
-            detalhe={`Faturado ${dinheiro(totalRealFat)} de meta ${dinheiro(totalMetaFat)}`}
-            destaque="amber"
+            titulo={ate ? "Cerveja · 03.02.37" : "Faturado · fScore"}
+            valor={dinheiro(comMetaFat.length ? totalRealFat : null)}
+            detalhe={`PDVs com meta · Meta ${dinheiro(totalMetaFat)} · Gap ${dinheiroSinal(comMetaFat.length ? gapCarteira : null)}`}
+            destaque={gapCarteira >= 0 ? "emerald" : "amber"}
           />
           <Kpi
             titulo="Fat. pendente"

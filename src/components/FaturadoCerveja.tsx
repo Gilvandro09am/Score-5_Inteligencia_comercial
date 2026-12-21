@@ -5,10 +5,16 @@ export function FaturadoCerveja({ fat }: { fat: Cliente["faturamento"] }) {
   const delta = fat.realizado - score;
   return (
     <div className="tabular-nums">
-      <p className={fat.meta !== null && fat.realizado >= fat.meta
-        ? "font-bold text-emerald-700" : "font-bold text-indigo-800"}>
-        {fat.cerveja0237 != null ? "Cerveja" : "fScore"} {dinheiro(fat.cerveja0237 ?? score)}
-      </p>
+      <div className={`mb-1 rounded border-l-2 px-1.5 py-1 print:px-1 ${fat.meta !== null && fat.realizado >= fat.meta
+        ? "border-emerald-600 bg-emerald-50 text-emerald-900"
+        : "border-indigo-600 bg-indigo-50 text-indigo-900"}`}>
+        <p className="text-[10px] font-semibold uppercase print:text-[8px]">
+          {fat.cerveja0237 != null ? "Cerveja · 03.02.37" : "fScore"}
+        </p>
+        <p className="text-base font-extrabold leading-tight print:text-[11px]">
+          {dinheiro(fat.cerveja0237 ?? score)}
+        </p>
+      </div>
       {fat.cerveja0237 != null && Math.abs(delta) > 1 && (
         <p className="font-medium text-amber-800">
           fScore {dinheiro(score)} · Δ {dinheiroSinal(delta)}
