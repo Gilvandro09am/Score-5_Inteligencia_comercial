@@ -71,7 +71,7 @@ export type Cliente = {
     possuiTask?: string;
     taskFatOk?: boolean; // "TASK FAT" = 1 no Score: task de faturamento validada no BEES
     realizadoRelatorio?: number | null; // REAL TASK do relatório quando a task confirmou a meta
-    cerveja0237?: number; // faturamento de cerveja no 03.02.37 (Cerveja TT, venda + bonificação) — só referência
+    cerveja0237?: number; // Cerveja TT, venda + bonificação
     cerveja0237Ate?: string; // "AAAA-MM-DD" da última nota considerada
     status: StatusMeta;
   };
@@ -531,8 +531,31 @@ export function dinheiroSinal(valor: number | null | undefined) {
   return `${valor > 0 ? "+" : "−"}${dinheiro(Math.abs(valor))}`;
 }
 
+// Projeção para a carteira e o roteiro. Preserva os valores oficiais para auditoria.
+export function comFaturamentoCerveja(c: Cliente): Cliente {
+  const f = c.faturamento;
+  const realizado = f.cerveja0237;
+  if (realizado == null || !Number.isFinite(realizado) ||
+      f.cerveja0237Ate?.slice(0, 7).replace("-", "") !== c.competencia) {
+    return { ...c, faturamento: { ...f, cerveja0237: undefined, cerveja0237Ate: undefined } };
+  }
+  const meta = f.meta;
+  const concluida = meta !== null && (f.taskFatOk || realizado >= meta);
+  return {
+    ...c,
+    faturamento: {
+      ...f,
+      realizadoRelatorio: f.realizadoRelatorio ?? f.realizado,
+      realizado,
+      atingimento: meta ? Math.round(realizado / meta * 1000) / 10 : null,
+      faltam: meta === null ? null : concluida ? 0 : Math.round((meta - realizado) * 100) / 100,
+      status: meta === null ? "SEM_META" : concluida ? "CONCLUIDA" : "PENDENTE",
+    },
+  };
+}
+
 /**
- * Gap de faturamento = REAL TASK − META TASK (colunas do fScore).
+ * Gap de faturamento = realizado da fonte selecionada − meta.
  * Negativo: abaixo da meta. Positivo: acima. null quando o PDV não tem meta.
  */
 export function gapFaturamento(f: { meta: number | null; realizado: number }) {

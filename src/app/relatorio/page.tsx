@@ -1,3 +1,4 @@
+import { FaturadoCerveja } from "@/components/FaturadoCerveja";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -6,6 +7,7 @@ import { CampoSelect } from "@/components/CampoSelect";
 import {
   acoesPorCesta,
   carregarClientes,
+  comFaturamentoCerveja,
   comparaPrioridade,
   competenciaTexto,
   dataHora,
@@ -126,7 +128,8 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
     todos: ler("todos") === "1",
   };
 
-  const clientes = await carregarClientes();
+  const clientes = (await carregarClientes()).map(comFaturamentoCerveja);
+  const ate = clientes[0]?.faturamento.cerveja0237Ate?.split("-").reverse().join("/");
 
   // Cascata Região → Operação → GV → Setor (mesma lógica do painel)
   const regioes = Object.keys(REGIOES).filter((r) =>
@@ -292,6 +295,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
             </h1>
             <p className="text-[10px] text-slate-600">
               {escopo} · Competência {competenciaTexto(clientes[0]?.competencia)} · Gerado em {dataHora(agora)}
+              {ate && <> · Cerveja TT 03.02.37 até {ate} (venda + bonificação) · Δ = faturado − REAL TASK</>}
             </p>
           </div>
           <dl className="flex gap-5 text-right">
@@ -365,26 +369,14 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
                       </td>
 
                       <td className="py-1.5 pr-2 tabular-nums">
-                        {fat.status === "PENDENTE" ? (
+                        <FaturadoCerveja fat={fat} />
+                        {fat.meta === null ? "Sem meta" : (
                           <>
-                            <p className="font-bold text-rose-700">Gap {dinheiroSinal(gapFaturamento(fat))}</p>
-                            <p className="text-[8.5px] text-slate-500">
-                              Real {dinheiro(fat.realizado)} · Meta {dinheiro(fat.meta)} · {percentual(fat.atingimento)}
+                            <p>Meta {dinheiro(fat.meta)} · {percentual(fat.atingimento)}</p>
+                            <p className={fat.realizado < fat.meta ? "text-rose-700" : "text-emerald-700"}>
+                              Gap {dinheiroSinal(gapFaturamento(fat))}
                             </p>
                           </>
-                        ) : fat.status === "CONCLUIDA" ? (
-                          <>
-                            <p className="font-semibold text-emerald-700">
-                              ✓ Gap {dinheiroSinal(gapFaturamento(fat))}
-                            </p>
-                            <p className="text-[8.5px] text-slate-500">
-                              {fat.realizadoRelatorio != null
-                                ? `Task FAT ok · Meta ${dinheiro(fat.meta)}`
-                                : `Real ${dinheiro(fat.realizado)} · Meta ${dinheiro(fat.meta)}`}
-                            </p>
-                          </>
-                        ) : (
-                          <p className="text-slate-400">Sem meta</p>
                         )}
                       </td>
 

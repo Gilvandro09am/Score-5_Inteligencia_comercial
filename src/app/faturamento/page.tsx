@@ -30,6 +30,7 @@ const CHAVES = ["regiao", "operacao", "gv", "setor", "cidade", "situacao", "pdv"
 type Filtros = Record<(typeof CHAVES)[number], string>;
 
 const SITUACOES: Record<string, string> = {
+  zerado: "fScore zerado com cerveja faturada",
   divergente: "Divergentes (acomp ≠ Score)",
   acompMaior: "Acomp maior que o Score",
   scoreMaior: "Score maior que o acomp",
@@ -44,12 +45,13 @@ const bateuSoNoAcomp = (l: Linha) => l.faltaAcomp === 0 && l.realScore < l.meta 
 
 function naSituacao(l: Linha, s: string) {
   if (!s) return true;
+  if (s === "zerado") return l.realScore === 0 && l.acompTotal > 0;
   if (s === "divergente") return l.situacao !== "bate";
   if (s === "bateuAcomp") return bateuSoNoAcomp(l);
   return l.situacao === s;
 }
 
-const LIMITE_LINHAS = 400;
+const LIMITE_LINHAS = 600;
 const nomeOperacao = (o: string) => o.replace(/^Pau Brasil /, "");
 
 function dataCurta(iso: string) {
@@ -176,7 +178,7 @@ async function Faturamento({ searchParams }: { searchParams: SearchParams }) {
             </div>
           </div>
           <div className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300">
-            Score contou até <span className="font-semibold text-white">{dataCurta(base.corte)}</span> · faturado até{" "}
+            Corte estimado do Score em <span className="font-semibold text-white">{dataCurta(base.corte)}</span> · faturado até{" "}
             <span className="font-semibold text-white">{dataCurta(base.ultimaEmissao)}</span>
           </div>
         </div>
@@ -274,7 +276,7 @@ async function Faturamento({ searchParams }: { searchParams: SearchParams }) {
               </Link>
               <p className="ml-auto max-w-xl text-xs text-slate-500">
                 Acomp = cesta {base.cesta || "Cerveja TT"} no 03.02.37: venda (op. 1) + bonificação (op. 2), notas A/E,
-                coluna Total. Comparado com o Real Task até o dia de corte do relatório.
+                coluna Total. Comparado com o Real Task até o corte estimado pela maior coincidência de valores.
               </p>
             </div>
           </form>
@@ -305,7 +307,7 @@ async function Faturamento({ searchParams }: { searchParams: SearchParams }) {
           <Kpi
             titulo="Faturado depois do corte"
             valor={dinheiro(depoisDoCorte)}
-            detalhe={`Notas após ${dataCurta(base.corte)}: entram no próximo relatório`}
+            detalhe={`Notas após ${dataCurta(base.corte)}: fora da comparação`}
           />
           <Kpi
             titulo="Bateram no faturado"
@@ -433,6 +435,11 @@ async function Faturamento({ searchParams }: { searchParams: SearchParams }) {
                           </p>
                           <p className="mt-0.5 flex flex-wrap gap-1">
                             <Selo l={l} />
+                            {naSituacao(l, "zerado") && (
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                                {l.acompCorte > 0 ? "fScore zerado" : "Venda após o corte"}
+                              </span>
+                            )}
                             {l.taskOk && (
                               <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
                                 Task FAT ok

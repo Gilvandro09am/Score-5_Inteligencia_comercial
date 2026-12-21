@@ -1,3 +1,4 @@
+import { FaturadoCerveja } from "@/components/FaturadoCerveja";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Abas } from "@/components/Abas";
@@ -5,6 +6,7 @@ import { CampoSelect } from "@/components/CampoSelect";
 import {
   acoesPorCesta,
   carregarClientes,
+  comFaturamentoCerveja,
   comparaPrioridade,
   DIAS_SEMANA,
   diasVisita,
@@ -490,7 +492,7 @@ function PainelPdv({ cliente, urlFechar }: { cliente: Cliente; urlFechar: string
       <div className="grid grid-cols-2 divide-slate-100 border-b border-slate-200 md:grid-cols-4 md:divide-x">
         {[
           ["Meta Task faturamento", dinheiro(fat.meta)],
-          ["Real Task faturamento", dinheiro(fat.realizado)],
+          ["Faturado", dinheiro(fat.realizado)],
           ["Gap (Real − Meta)", dinheiroSinal(gapFaturamento(fat))],
           ["Atingimento", percentual(fat.atingimento)],
         ].map(([k, v]) => (
@@ -500,19 +502,10 @@ function PainelPdv({ cliente, urlFechar }: { cliente: Cliente; urlFechar: string
           </div>
         ))}
       </div>
-      {fat.cerveja0237 != null && (
-        <p className="border-b border-slate-100 px-5 py-1.5 text-[11px] tabular-nums text-slate-400">
-          Faturamento de cerveja no 03.02.37 (Cerveja TT, venda + bonificação
-          {fat.cerveja0237Ate ? `, até ${fat.cerveja0237Ate.split("-").reverse().join("/")}` : ""}):{" "}
-          {dinheiro(fat.cerveja0237)}
-        </p>
-      )}
-      {fat.realizadoRelatorio != null && (
-        <p className="border-b border-emerald-200 bg-emerald-50 px-5 py-2 text-xs text-emerald-800">
-          ✓ Task de faturamento validada (TASK FAT = 1): meta confirmada. O relatório ainda mostra real de{" "}
-          {dinheiro(fat.realizadoRelatorio)}.
-        </p>
-      )}
+      <div className="border-b border-slate-100 px-5 py-2 text-xs">
+        <FaturadoCerveja fat={fat} />
+        {fat.cerveja0237Ate && <p>03.02.37 · Venda + bonificação até {fat.cerveja0237Ate.split("-").reverse().join("/")}</p>}
+      </div>
 
       {/* Roteiro de ação */}
       <div className="border-b border-slate-200 px-5 py-4">
@@ -599,7 +592,8 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
   ) as Filtros;
   const verPdv = ler("ver");
 
-  const clientes = await carregarClientes();
+  const clientes = (await carregarClientes()).map(comFaturamentoCerveja);
+  const ate = clientes[0]?.faturamento.cerveja0237Ate?.split("-").reverse().join("/");
 
   // Filtros em cascata: Região → Operação → GV → Setor
   const regioes = Object.keys(REGIOES).filter((r) =>
@@ -652,7 +646,7 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
   const totalCestasFechadas = filtrados.reduce((t, c) => t + c.cestasConcluidas, 0);
   const totalSkus = filtrados.reduce((t, c) => t + c.skusFaltantes, 0);
   const fechamentoRapido = filtrados.filter((c) => menorGap(c) === 1).length;
-  // Gap da carteira = Real Task − Meta Task, somando só PDVs com meta
+  // Gap da carteira = Faturado − Meta Task, somando só PDVs com meta
   const comMetaFat = filtrados.filter((c) => c.faturamento.meta !== null);
   const totalMetaFat = comMetaFat.reduce((t, c) => t + (c.faturamento.meta ?? 0), 0);
   const totalRealFat = comMetaFat.reduce((t, c) => t + c.faturamento.realizado, 0);
@@ -842,13 +836,13 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
             destaque="emerald"
           />
           <Kpi
-            titulo="Gap de faturamento (Real − Meta)"
+            titulo="Gap (faturado − meta)"
             valor={dinheiroSinal(comMetaFat.length ? gapCarteira : null)}
-            detalhe={`Real ${dinheiro(totalRealFat)} de meta ${dinheiro(totalMetaFat)}`}
+            detalhe={`Faturado ${dinheiro(totalRealFat)} de meta ${dinheiro(totalMetaFat)}`}
             destaque="amber"
           />
           <Kpi
-            titulo="Fat. abaixo da meta"
+            titulo="Fat. pendente"
             valor={numero(pdvsFatPendente)}
             detalhe={
               filtrados.length
@@ -871,6 +865,7 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
                 Carteira de PDVs
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
+                {ate && <>Cerveja TT · 03.02.37 até {ate} (venda + bonificação). Δ = faturado − REAL TASK. </>}
                 Ordenado por {ORDENS[filtros.ordem] ?? ORDENS.prioridade}. Clique no cliente para abrir o painel de ação.
               </p>
             </div>
@@ -917,6 +912,7 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
                         {c.gv} / {c.rn}
                       </td>
                       <td className="w-52 px-4 py-2.5">
+                        <div className="text-xs"><FaturadoCerveja fat={c.faturamento} /></div>
                         {c.faturamento.status === "SEM_META" ? (
                           <span className="text-xs text-slate-400">Sem meta</span>
                         ) : (
@@ -937,21 +933,8 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
                               <Barra valor={c.faturamento.atingimento} status={c.faturamento.status} />
                             </div>
                             <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
-                              Real {dinheiro(c.faturamento.realizado)} / Meta {dinheiro(c.faturamento.meta)}
+                              Meta {dinheiro(c.faturamento.meta)}
                             </p>
-                            {c.faturamento.realizadoRelatorio != null && (
-                              <p className="text-[11px] font-medium text-emerald-700">
-                                ✓ Task FAT ok (relatório: {dinheiro(c.faturamento.realizadoRelatorio)})
-                              </p>
-                            )}
-                            {c.faturamento.cerveja0237 != null && (
-                              <p
-                                className="text-[10px] tabular-nums text-slate-400"
-                                title="Faturamento de cerveja no 03.02.37 (cesta Cerveja TT, venda + bonificação) — referência"
-                              >
-                                Cerveja 03.02.37: {dinheiro(c.faturamento.cerveja0237)}
-                              </p>
-                            )}
                           </div>
                         )}
                       </td>
