@@ -681,6 +681,28 @@ function mapaAlavanca(cliente: Cliente) {
   return mapa;
 }
 
+/**
+ * SKUs que, vendidos sozinhos (1 unidade), fecham 100% do Portfólio Ideal do PDV:
+ * todas as cestas pendentes estão a 1 SKU e o produto está em todas elas.
+ * Com estoque integrado, só entra o que tem saldo (e, se o PDV já compra, outra versão na grade).
+ * Lista vazia = o PDV não fecha o portfólio com 1 SKU.
+ */
+export function skusQueFechamPortfolio(cliente: Cliente): Produto[] {
+  const pendentes = cliente.cestas.filter((c) => c.status === "PENDENTE");
+  if (!pendentes.length || pendentes.some((c) => c.faltam !== 1)) return [];
+
+  const comEstoque = temEstoqueIntegrado(cliente);
+  const podeVender = (p: Produto) =>
+    !comEstoque ||
+    (p.estoque?.status === "DISPONIVEL" && (p.realizado === 0 || p.estoque.itens.length > p.realizado));
+
+  const [primeira, ...outras] = pendentes;
+  return primeira.produtos
+    .filter((p) => outras.every((c) => c.produtos.some((o) => o.coluna === p.coluna)))
+    .filter(podeVender)
+    .sort((a, b) => (b.estoque?.saldo ?? 0) - (a.estoque?.saldo ?? 0));
+}
+
 export function temEstoqueIntegrado(cliente: Cliente) {
   return Boolean(cliente.unidadeEstoque);
 }

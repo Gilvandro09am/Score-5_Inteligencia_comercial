@@ -13,6 +13,7 @@ import {
   dinheiro,
   dinheiroExato,
   menorGap,
+  skusQueFechamPortfolio,
   numero,
   opcoes,
   percentual,
@@ -49,6 +50,7 @@ type Filtros = Record<(typeof CHAVES_FILTRO)[number], string>;
 const SITUACOES: Record<string, string> = {
   pendente: "Com cesta pendente",
   rapido: "Fecha cesta com 1 SKU",
+  fecha100: "1 SKU fecha 100% do portfólio",
   faturamento: "Faturamento abaixo da meta",
   fechado: "Tudo fechado",
 };
@@ -79,6 +81,8 @@ function aplicaSituacao(c: Cliente, situacao: string) {
       return c.cestasPendentes > 0;
     case "rapido":
       return menorGap(c) === 1;
+    case "fecha100":
+      return skusQueFechamPortfolio(c).length > 0;
     case "faturamento":
       return c.faturamento.status === "PENDENTE";
     case "fechado":
@@ -805,6 +809,12 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
               >
                 Roteiro do GV (PDF)
               </Link>
+              <Link
+                href={urlCom(filtros, { situacao: "fecha100", ver: "" })}
+                className="flex h-10 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
+              >
+                1 SKU fecha 100%
+              </Link>
               <p className="ml-auto text-xs text-slate-500">
                 Operação agrupada, Operação, GV, Setor e Cidade são em cascata — aplique para atualizar as opções.
               </p>
@@ -968,6 +978,18 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
                         >
                           {acao.texto}
                         </Link>
+                        {(() => {
+                          const fecham = skusQueFechamPortfolio(c);
+                          return fecham.length > 0 ? (
+                            <p
+                              className="mt-1 text-[11px] font-semibold text-emerald-700"
+                              title="Vendendo 1 destes SKUs o PDV fecha todas as cestas do Portfólio Ideal"
+                            >
+                              ★ 1 SKU fecha 100%: {fecham.slice(0, 3).map((p) => p.nome).join(" ou ")}
+                              {fecham.length > 3 ? ` +${fecham.length - 3}` : ""}
+                            </p>
+                          ) : null;
+                        })()}
                       </td>
                     </tr>
                   );
