@@ -25,6 +25,7 @@ import {
   plural,
   REGIOES,
   regiaoDaOperacao,
+  skusQueFechamPortfolio,
   type Cliente,
 } from "@/lib/score5";
 import { BotaoPdf } from "./BotaoPdf";
@@ -125,6 +126,8 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
     cidade: ler("cidade"),
     visita: ler("visita") || diaDeHoje(agora),
     todos: ler("todos") === "1",
+    // Só PDVs em que vender 1 SKU fecha 100% do Portfólio Ideal
+    fecha100: ler("fecha100") === "1",
   };
 
   const clientes = (await carregarClientes()).map(comFaturamentoCerveja);
@@ -149,7 +152,11 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
   const doDia = porSetor.filter((c) =>
     filtros.visita === "TODOS" ? true : diasVisita(c.visita).includes(filtros.visita)
   );
-  const lista = filtros.todos ? doDia : doDia.filter(temOportunidade);
+  const lista = filtros.fecha100
+    ? doDia.filter((c) => skusQueFechamPortfolio(c).length > 0)
+    : filtros.todos
+      ? doDia
+      : doDia.filter(temOportunidade);
 
   // Ordenado por setor; dentro do setor, PDV mais perto de fechar meta primeiro
   const grupos = opcoes(lista.map((c) => c.rn)).map((rn) => ({
@@ -176,6 +183,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
     filtros.gv ? rotuloGv(filtros.gv) : "Todos os GVs",
     filtros.setor ? rotuloSetor(filtros.setor) : null,
     filtros.cidade || null,
+    filtros.fecha100 ? "Só PDVs em que 1 SKU fecha 100% do portfólio" : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -189,6 +197,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
     filtros.setor ? `Setor${filtros.setor}` : null,
     filtros.cidade ? filtros.cidade.normalize("NFD").replace(/[^A-Za-z0-9]/g, "") : null,
     filtros.visita,
+    filtros.fecha100 ? "1SKU100" : null,
     dataISO(agora),
   ]
     .filter(Boolean)
@@ -197,6 +206,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
   const voltar = new URLSearchParams();
   for (const k of ["regiao", "operacao", "gv", "setor", "cidade"] as const) if (filtros[k]) voltar.set(k, filtros[k]);
   if (filtros.visita !== "TODOS") voltar.set("visita", filtros.visita);
+  if (filtros.fecha100) voltar.set("situacao", "fecha100");
 
   return (
     <main className="min-h-screen bg-slate-200 text-slate-900 print:bg-white">
@@ -266,6 +276,10 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
             <input type="checkbox" name="todos" value="1" defaultChecked={filtros.todos} />
             Incluir PDVs sem pendência
           </label>
+          <label className="flex h-10 items-center gap-2 text-sm font-semibold text-emerald-700">
+            <input type="checkbox" name="fecha100" value="1" defaultChecked={filtros.fecha100} />
+            Só 1 SKU fecha 100%
+          </label>
           <button
             type="submit"
             className="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"
@@ -314,7 +328,9 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
 
         {lista.length === 0 ? (
           <p className="mt-10 text-center text-sm text-slate-500">
-            Nenhum PDV com oportunidade para {nomeDia.toLowerCase()} neste filtro.
+            {filtros.fecha100
+              ? `Nenhum PDV em que 1 SKU fecha 100% do portfólio para ${nomeDia.toLowerCase()} neste filtro.`
+              : `Nenhum PDV com oportunidade para ${nomeDia.toLowerCase()} neste filtro.`}
           </p>
         ) : (
           <table className="mt-2 w-full border-collapse text-[10px] leading-tight">
@@ -365,6 +381,15 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
                           {c.pdv} · {c.base}
                           {c.cidade ? ` · ${c.cidade}` : ""}
                         </p>
+                        {(() => {
+                          const fecham = skusQueFechamPortfolio(c);
+                          return fecham.length > 0 ? (
+                            <p className="mt-0.5 text-[8.5px] font-bold text-emerald-700">
+                              ★ 1 SKU fecha 100%: {fecham.slice(0, 3).map((p) => p.nome).join(" ou ")}
+                              {fecham.length > 3 ? ` +${fecham.length - 3}` : ""}
+                            </p>
+                          ) : null;
+                        })()}
                       </td>
 
                       <td className="py-1.5 pr-2 tabular-nums">

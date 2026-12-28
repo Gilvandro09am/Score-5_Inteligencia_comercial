@@ -803,6 +803,7 @@ async function Painel({ searchParams }: { searchParams: SearchParams }) {
                     setor: filtros.setor,
                     cidade: filtros.cidade,
                     visita: filtros.visita === "Indefinido" ? "" : filtros.visita,
+                    fecha100: filtros.situacao === "fecha100" ? "1" : "",
                   }).filter(([, v]) => v)
                 ).toString()}`}
                 className="flex h-10 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-4 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
