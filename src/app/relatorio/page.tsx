@@ -26,9 +26,17 @@ import {
   REGIOES,
   regiaoDaOperacao,
   skusQueFechamPortfolio,
-  type Cliente,
 } from "@/lib/score5";
 import { BotaoPdf } from "./BotaoPdf";
+import {
+  faltaFaturar,
+  lerFiltrosRoteiro,
+  ofertasDoPdv,
+  paramsRoteiro,
+  rotuloGv,
+  rotuloSetor,
+  temOportunidade,
+} from "./roteiro";
 
 export const metadata: Metadata = {
   title: "Roteiro do GV · Score 5",
@@ -52,59 +60,6 @@ export default function Relatorio({ searchParams }: { searchParams: SearchParams
 }
 
 // ==================================================
-// REGRAS DO RELATÓRIO
-// ==================================================
-
-/** PDV entra no roteiro quando há algo a fazer: cesta pendente ou faturamento abaixo da meta. */
-function temOportunidade(c: Cliente) {
-  return c.cestasPendentes > 0 || c.faturamento.status === "PENDENTE";
-}
-
-function rotuloGv(gv: string) {
-  return gv === "-1" ? "Sem GV" : `GV ${gv}`;
-}
-
-function rotuloSetor(rn: string) {
-  return rn === "-1" ? "Sem setor" : `Setor ${rn}`;
-}
-
-function faltaFaturar(c: Cliente) {
-  return c.faturamento.status === "PENDENTE" ? c.faturamento.faltam ?? 0 : 0;
-}
-
-type Oferta = { coluna: number; nome: string; codigo?: string; alavanca: number; versao: boolean };
-
-/**
- * Lista única de SKUs a ofertar no PDV, somando todas as cestas pendentes.
- * O mesmo SKU que vale para duas cestas aparece uma vez só (marcado com ★).
- */
-function ofertasDoPdv(c: Cliente) {
-  const mapa = new Map<number, Oferta>();
-  const semEstoque = new Set<string>();
-
-  for (const a of acoesPorCesta(c)) {
-    if (a.cesta.status !== "PENDENTE") continue;
-    // Só avisa quando a falta de estoque impede fechar a cesta (e ignora "OUTROS", que não é produto)
-    if (a.semCobertura > 0) {
-      a.bloqueados.filter((b) => !b.startsWith("OUTROS")).forEach((b) => semEstoque.add(b));
-    }
-    for (const s of a.sugeridos) {
-      const atual = mapa.get(s.coluna);
-      mapa.set(s.coluna, {
-        coluna: s.coluna,
-        nome: s.nome,
-        codigo: a.comEstoque ? s.itens[0]?.codigo : undefined,
-        alavanca: Math.max(atual?.alavanca ?? 0, s.alavanca),
-        versao: s.tipo === "VERSAO",
-      });
-    }
-  }
-
-  const ofertas = [...mapa.values()].sort((x, y) => y.alavanca - x.alavanca);
-  return { ofertas, semEstoque: [...semEstoque] };
-}
-
-// ==================================================
 // PÁGINA
 // ==================================================
 
@@ -118,17 +73,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
     return typeof v === "string" ? v.trim() : "";
   };
 
-  const filtros = {
-    regiao: ler("regiao"),
-    operacao: ler("operacao"),
-    gv: ler("gv"),
-    setor: ler("setor"),
-    cidade: ler("cidade"),
-    visita: ler("visita") || diaDeHoje(agora),
-    todos: ler("todos") === "1",
-    // Só PDVs em que vender 1 SKU fecha 100% do Portfólio Ideal
-    fecha100: ler("fecha100") === "1",
-  };
+  const filtros = lerFiltrosRoteiro(ler, agora);
 
   const clientes = (await carregarClientes()).map(comFaturamentoCerveja);
   const ate = clientes[0]?.faturamento.cerveja0237Ate?.split("-").reverse().join("/");
@@ -287,6 +232,13 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
             Atualizar
           </button>
           <BotaoPdf nomeArquivo={nomeArquivo} />
+          <a
+            href={`/relatorio/csv?${paramsRoteiro(filtros).toString()}`}
+            download
+            className="flex h-10 items-center rounded-lg border border-indigo-300 bg-white px-4 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+          >
+            Baixar CSV
+          </a>
           <Link
             href={`/?${voltar.toString()}`}
             className="flex h-10 items-center text-sm font-medium text-indigo-700 hover:underline"
