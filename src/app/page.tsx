@@ -60,6 +60,7 @@ const ORDENS: Record<string, string> = {
   nome: "Nome fantasia (A–Z)",
   skus: "Mais SKUs a vender",
   faturamento: "Maior gap de faturamento",
+  menorGapFat: "Menor gap de faturamento",
 };
 
 function urlCom(filtros: Filtros, extra: Record<string, string> = {}) {
@@ -111,6 +112,12 @@ function ordenar(lista: Cliente[], ordem: string) {
         (a, b) =>
           (b.faturamento.faltam ?? -1) - (a.faturamento.faltam ?? -1)
       );
+    case "menorGapFat": {
+      // Pendentes mais perto de bater a meta primeiro; concluídos e sem meta no fim
+      const peso = (c: Cliente) =>
+        c.faturamento.status === "PENDENTE" ? (c.faturamento.faltam ?? 0) : Number.POSITIVE_INFINITY;
+      return copia.sort((a, b) => peso(a) - peso(b) || comparaPrioridade(a, b));
+    }
     default:
       return copia.sort(comparaPrioridade);
   }
