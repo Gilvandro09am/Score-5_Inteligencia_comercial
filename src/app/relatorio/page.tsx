@@ -8,13 +8,11 @@ import {
   acoesPorCesta,
   carregarClientes,
   comFaturamentoCerveja,
-  comparaPrioridade,
   competenciaTexto,
   dataHora,
   dataISO,
   DIAS_SEMANA,
   diaDeHoje,
-  diasVisita,
   dinheiro,
   dinheiroExato,
   menorGap,
@@ -33,9 +31,9 @@ import {
   lerFiltrosRoteiro,
   ofertasDoPdv,
   paramsRoteiro,
+  pdvsDoRoteiro,
   rotuloGv,
   rotuloSetor,
-  temOportunidade,
 } from "./roteiro";
 
 export const metadata: Metadata = {
@@ -92,21 +90,12 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
   const setores = opcoes(porGv.map((c) => c.rn));
   const porRn = porGv.filter((c) => !filtros.setor || c.rn === filtros.setor);
   const cidades = opcoes(porRn.map((c) => c.cidade || "Sem cidade"));
-  const porSetor = porRn.filter((c) => !filtros.cidade || (c.cidade || "Sem cidade") === filtros.cidade);
 
-  const doDia = porSetor.filter((c) =>
-    filtros.visita === "TODOS" ? true : diasVisita(c.visita).includes(filtros.visita)
-  );
-  const lista = filtros.fecha100
-    ? doDia.filter((c) => skusQueFechamPortfolio(c).length > 0)
-    : filtros.todos
-      ? doDia
-      : doDia.filter(temOportunidade);
-
-  // Ordenado por setor; dentro do setor, PDV mais perto de fechar meta primeiro
+  // Mesmos PDVs e mesma ordem do CSV: por setor; dentro do setor, prioridade ou menor gap
+  const lista = pdvsDoRoteiro(clientes, filtros);
   const grupos = opcoes(lista.map((c) => c.rn)).map((rn) => ({
     rn,
-    pdvs: lista.filter((c) => c.rn === rn).sort(comparaPrioridade),
+    pdvs: lista.filter((c) => c.rn === rn),
     inicio: 0,
   }));
   // Numeração contínua ao longo do relatório
@@ -129,6 +118,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
     filtros.setor ? rotuloSetor(filtros.setor) : null,
     filtros.cidade || null,
     filtros.fecha100 ? "Só PDVs em que 1 SKU fecha 100% do portfólio" : null,
+    filtros.menorGapFat ? "Ordenado pelo menor gap de faturamento" : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -143,6 +133,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
     filtros.cidade ? filtros.cidade.normalize("NFD").replace(/[^A-Za-z0-9]/g, "") : null,
     filtros.visita,
     filtros.fecha100 ? "1SKU100" : null,
+    filtros.menorGapFat ? "MenorGap" : null,
     dataISO(agora),
   ]
     .filter(Boolean)
@@ -152,6 +143,7 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
   for (const k of ["regiao", "operacao", "gv", "setor", "cidade"] as const) if (filtros[k]) voltar.set(k, filtros[k]);
   if (filtros.visita !== "TODOS") voltar.set("visita", filtros.visita);
   if (filtros.fecha100) voltar.set("situacao", "fecha100");
+  if (filtros.menorGapFat) voltar.set("ordem", "menorGapFat");
 
   return (
     <main className="min-h-screen bg-slate-200 text-slate-900 print:bg-white">
@@ -224,6 +216,10 @@ async function ConteudoRelatorio({ searchParams }: { searchParams: SearchParams 
           <label className="flex h-10 items-center gap-2 text-sm font-semibold text-emerald-700">
             <input type="checkbox" name="fecha100" value="1" defaultChecked={filtros.fecha100} />
             Só 1 SKU fecha 100%
+          </label>
+          <label className="flex h-10 items-center gap-2 text-sm font-semibold text-rose-700">
+            <input type="checkbox" name="ordem" value="menorGapFat" defaultChecked={filtros.menorGapFat} />
+            Menor gap de faturamento primeiro
           </label>
           <button
             type="submit"

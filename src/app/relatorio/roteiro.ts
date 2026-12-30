@@ -20,6 +20,7 @@ export type FiltrosRoteiro = {
   visita: string; // dia da semana ("SEG"…) ou "TODOS"
   todos: boolean; // inclui PDVs sem pendência
   fecha100: boolean; // só PDVs em que 1 SKU fecha 100% do portfólio
+  menorGapFat: boolean; // dentro do setor, PDV mais perto da meta de faturamento primeiro
 };
 
 export function lerFiltrosRoteiro(ler: (nome: string) => string, agora: Date): FiltrosRoteiro {
@@ -32,6 +33,7 @@ export function lerFiltrosRoteiro(ler: (nome: string) => string, agora: Date): F
     visita: ler("visita") || diaDeHoje(agora),
     todos: ler("todos") === "1",
     fecha100: ler("fecha100") === "1",
+    menorGapFat: ler("ordem") === "menorGapFat",
   };
 }
 
@@ -41,6 +43,7 @@ export function paramsRoteiro(f: FiltrosRoteiro) {
   for (const k of ["regiao", "operacao", "gv", "setor", "cidade", "visita"] as const) if (f[k]) p.set(k, f[k]);
   if (f.todos) p.set("todos", "1");
   if (f.fecha100) p.set("fecha100", "1");
+  if (f.menorGapFat) p.set("ordem", "menorGapFat");
   return p;
 }
 
@@ -93,7 +96,15 @@ export function ofertasDoPdv(c: Cliente) {
   return { ofertas, semEstoque: [...semEstoque] };
 }
 
-/** PDVs do roteiro, na ordem do PDF: por setor e, dentro do setor, pela prioridade comercial. */
+/** Faturamento pendente pelo valor que falta; concluído ou sem meta vai para o fim. */
+function pesoGapFat(c: Cliente) {
+  return c.faturamento.status === "PENDENTE" ? (c.faturamento.faltam ?? 0) : Number.POSITIVE_INFINITY;
+}
+
+/**
+ * PDVs do roteiro, na ordem do PDF: por setor e, dentro do setor, pela prioridade comercial
+ * (ou pelo menor gap de faturamento, quando escolhido).
+ */
 export function pdvsDoRoteiro(clientes: Cliente[], f: FiltrosRoteiro) {
   const doDia = clientes.filter(
     (c) =>
@@ -109,5 +120,8 @@ export function pdvsDoRoteiro(clientes: Cliente[], f: FiltrosRoteiro) {
     : f.todos
       ? doDia
       : doDia.filter(temOportunidade);
-  return opcoes(lista.map((c) => c.rn)).flatMap((rn) => lista.filter((c) => c.rn === rn).sort(comparaPrioridade));
+  const compara = f.menorGapFat
+    ? (a: Cliente, b: Cliente) => pesoGapFat(a) - pesoGapFat(b) || comparaPrioridade(a, b)
+    : comparaPrioridade;
+  return opcoes(lista.map((c) => c.rn)).flatMap((rn) => lista.filter((c) => c.rn === rn).sort(compara));
 }

@@ -9,7 +9,7 @@ import {
 import { faltaFaturar, lerFiltrosRoteiro, ofertasDoPdv, pdvsDoRoteiro } from "../roteiro";
 
 // CSV do Roteiro do GV: os mesmos PDVs e a mesma ordem do PDF, com os mesmos filtros
-// (regiao, operacao, gv, setor, cidade, visita, todos, fecha100).
+// (regiao, operacao, gv, setor, cidade, visita, todos, fecha100, ordem).
 
 const COLUNAS = [
   "#",
@@ -95,6 +95,7 @@ export async function GET(request: Request) {
     filtros.cidade || null,
     filtros.visita === "TODOS" ? "TodosOsDias" : (NOME_DIA[filtros.visita] ?? filtros.visita),
     filtros.fecha100 ? "1SKU100" : null,
+    filtros.menorGapFat ? "MenorGap" : null,
     dataISO(agora),
   ]
     .filter(Boolean)
